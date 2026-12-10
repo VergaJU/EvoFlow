@@ -33,6 +33,11 @@ from scipy.spatial.distance import pdist
 from EvoFlow.features_extraction import NetworkFeatures
 from EvoFlow.model import GAM
 
+# Default random seed for the GA. A fixed seed makes runs reproducible; pass
+# ``seed=None`` to opt out (system entropy). ``42`` matches the seed already
+# used elsewhere in the package (GAM cross-validation, network layouts).
+DEFAULT_SEED = 42
+
 _worker_csr = None
 _worker_idx_to_node = None
 _worker_removable_csr_indices = None
@@ -887,6 +892,7 @@ class GAOptimizer:
         verbose=False,
         n_jobs=None,
         scale=1000,
+        seed=DEFAULT_SEED,
         **kwargs,
     ):
         """Prepare the graph, DEAP toolbox and evaluation machinery.
@@ -920,6 +926,10 @@ class GAOptimizer:
             verbose (bool): Print progress messages. Defaults to ``False``.
             n_jobs (int, optional): Worker count. ``None`` uses all CPUs.
             scale (int): Integer capacity scaling. Defaults to ``1000``.
+            seed (int, optional): Random seed for the GA. Defaults to
+                ``DEFAULT_SEED`` (``42``). A fixed seed makes runs reproducible;
+                ``None`` disables seeding (system entropy). The seed is applied
+                at the start of each :meth:`run` call.
             **kwargs: Accepted for backwards compatibility and ignored.
         """
         self.G = G
@@ -961,6 +971,7 @@ class GAOptimizer:
         )
 
         self.scale = scale
+        self.seed = seed
         # Pre-scale capacity weights on the graph before conversion
         self.G_scaled, self.sentinel = build_scaled_capacities(
             G=self.SG, scale=self.scale
@@ -1086,6 +1097,7 @@ class GAOptimizer:
         guess_parameters=True,
         log_path=None,
         log_flush_every=10,
+        seed=None,
         **kwargs,
     ):
         """Run the genetic algorithm.
@@ -1107,6 +1119,11 @@ class GAOptimizer:
                 ``ga_run_<epoch>.jsonl`` in the current working directory.
             log_flush_every (int): Records between explicit flushes. Defaults to
                 ``10``.
+            seed (int, optional): Random seed for this run. When given, it
+                overrides the ``seed`` set at construction. When ``None``, the
+                construction-time ``seed`` is used. A fixed seed makes the run
+                reproducible; ``None`` with a ``None`` construction seed disables
+                seeding.
             **kwargs: Accepted for backwards compatibility and ignored.
 
         Returns:
@@ -1123,6 +1140,16 @@ class GAOptimizer:
         """
 
         self.verbose = verbose
+
+        # Reproducibility: reset the GA RNG before any stochastic step. All GA
+        # randomness (population init, crossover, mutation, repair) runs in the
+        # main process; workers only run the deterministic max-flow/SCC
+        # evaluation, so seeding here is sufficient for a reproducible run.
+        active_seed = seed if seed is not None else self.seed
+        if active_seed is not None:
+            random.seed(active_seed)
+            if self.verbose:
+                print(f"Seeding GA random state with seed={active_seed}")
 
         if guess_parameters and all([population_size is None, early_stop_gen is None]):
             self.population_size, self.early_stop_gen = self.guess_parameters_gam()

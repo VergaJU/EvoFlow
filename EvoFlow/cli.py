@@ -7,7 +7,7 @@ import pandas as pd
 
 from EvoFlow import utils
 from EvoFlow.biology import EXPRESSION_NORMS, EXPRESSION_STATS, BioNetworkPreparer
-from EvoFlow.core import GAOptimizer, extract_active_subgraph
+from EvoFlow.core import DEFAULT_SEED, GAOptimizer, extract_active_subgraph
 from EvoFlow.visualization import (
     plot_edge_attribute,
     plot_node_attribute,
@@ -36,6 +36,7 @@ def run_evoflow(
     population_size=None,
     early_stop_gen=None,
     guess_parameters=True,
+    seed: int = DEFAULT_SEED,
     return_results=False,
     **kwargs,
 ):
@@ -72,6 +73,9 @@ def run_evoflow(
             stopping. Must be given together with population_size.
         guess_parameters (bool): Estimate GA parameters with the GAM when
             population_size/early_stop_gen are omitted (default True).
+        seed (int): Random seed for the GA. Defaults to ``DEFAULT_SEED`` (``42``).
+            A fixed seed makes runs reproducible; pass ``None`` to disable
+            seeding.
         return_results (bool): If True, return results; if False, return filename_prefix.
         **kwargs: Additional keyword arguments passed to GAOptimizer.
 
@@ -199,7 +203,7 @@ def run_evoflow(
     # --- Optimization Phase ---
     print(f"{time.ctime()} - Initializing Genetic Algorithm")
 
-    optimizer = GAOptimizer(G=SG, sources=sources, sinks=sinks, **kwargs)
+    optimizer = GAOptimizer(G=SG, sources=sources, sinks=sinks, seed=seed, **kwargs)
 
     # Run GA
     best_nodes_removed, logs, pop, norm = optimizer.run(
@@ -337,6 +341,13 @@ def main():
         help="Number of parallel jobs for multiprocessing (default: all CPUs)",
     )
     parser.add_argument(
+        "--seed",
+        type=int,
+        default=DEFAULT_SEED,
+        help="Random seed for the GA (default: %(default)s); a fixed seed makes "
+        "runs reproducible",
+    )
+    parser.add_argument(
         "--lock_targets",
         type=int,
         default=0,
@@ -383,6 +394,7 @@ def main():
         norm_hypervolume=args.norm_hypervolume,
         dynamic=args.dynamic_rates,
         n_jobs=args.n_jobs,
+        seed=args.seed,
     )
 
 

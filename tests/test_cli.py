@@ -51,6 +51,7 @@ EXPECTED_KEYS = {
     "norm_hypervolume",
     "dynamic",
     "n_jobs",
+    "seed",
 }
 
 
@@ -80,6 +81,7 @@ def test_main_forwards_defaults(monkeypatch):
     assert captured["norm_hypervolume"] is False
     assert captured["dynamic"] is True
     assert captured["n_jobs"] is None
+    assert captured["seed"] == 42
     assert captured["lock_targets"] == 0
     assert captured["generations"] == 10000
     assert captured["receptors_raw"] == "REC1"
@@ -107,6 +109,8 @@ def test_main_forwards_values_and_boolean_negation(monkeypatch):
             "3",
             "--n_jobs",
             "2",
+            "--seed",
+            "123",
             "--lock_targets",
             "3",
             "--no-repair",
@@ -125,6 +129,7 @@ def test_main_forwards_values_and_boolean_negation(monkeypatch):
     assert captured["early_stop_gen"] == 20
     assert captured["generations"] == 3
     assert captured["n_jobs"] == 2
+    assert captured["seed"] == 123
     assert captured["lock_targets"] == 3
     assert captured["repair"] is False
     assert captured["delta_penalty"] is True

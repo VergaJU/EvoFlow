@@ -1,3 +1,4 @@
+import random
 from array import array
 from unittest.mock import MagicMock
 
@@ -80,6 +81,18 @@ def test_generate_individual():
     # Check number of zeros (removals) is between 1 and 3
     zeros = sum(1 for x in ind if x == 0)
     assert 1 <= zeros <= 3
+
+
+def test_generate_individual_is_seeded():
+    """Re-seeding the global RNG reproduces the exact same individual."""
+    removable_nodes = ["A", "B", "C", "D", "E", "F", "G"]
+
+    random.seed(42)
+    ind1 = generate_individual(creator.Individual, removable_nodes, max_remove=4)
+    random.seed(42)
+    ind2 = generate_individual(creator.Individual, removable_nodes, max_remove=4)
+
+    assert list(ind1) == list(ind2)
 
 
 def test_repair_individual():
@@ -188,6 +201,57 @@ def test_pipeline_integration(simple_graph):
     assert isinstance(results, dict)
     assert isinstance(logs, dict)
     assert len(logs) == 2
+
+
+def test_run_reproducible_with_same_seed(complex_graph):
+    """Two runs with the same seed produce identical results and logs."""
+
+    def run_once(seed):
+        opt = GAOptimizer(
+            complex_graph,
+            ["SuperSource"],
+            ["SuperSink"],
+            seed=seed,
+            use_multiprocessing=False,
+        )
+        return opt.run(
+            population_size=16,
+            generations=3,
+            early_stop_gen=50,
+            guess_parameters=False,
+        )
+
+    results_a, logs_a, _, _ = run_once(seed=123)
+    results_b, logs_b, _, _ = run_once(seed=123)
+
+    assert results_a == results_b
+    assert logs_a == logs_b
+
+
+def test_run_seed_override(complex_graph):
+    """run(seed=...) overrides the construction-time seed and is reproducible."""
+    opt = GAOptimizer(
+        complex_graph,
+        ["SuperSource"],
+        ["SuperSink"],
+        seed=42,
+        use_multiprocessing=False,
+    )
+
+    def run_with(seed):
+        return opt.run(
+            population_size=16,
+            generations=3,
+            early_stop_gen=50,
+            guess_parameters=False,
+            seed=seed,
+        )
+
+    results_a, _, _, _ = run_with(seed=1)
+    results_c, _, _, _ = run_with(seed=1)
+
+    # Same override seed reproduces exactly.
+    assert results_a == results_c
 
 
 def test_run_rejects_guess_with_specified_parameters(complex_graph):

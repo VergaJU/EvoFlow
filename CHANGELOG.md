@@ -5,6 +5,15 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Reproducible GA runs: new `seed` argument (default `42`, `None` disables) on
+  `GAOptimizer`, `run_evoflow` and a `--seed` CLI flag. The GA's random state is
+  reset at the start of every `run()`, so identical seeds produce identical
+  results.
+
 ## [1.0.0] - 2026-11-16
 
 First public release, distributed on PyPI as `evoflow-bio` (import name
